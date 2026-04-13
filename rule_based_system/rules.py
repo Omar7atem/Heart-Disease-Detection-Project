@@ -149,18 +149,28 @@ class CardiacRiskEngine(KnowledgeEngine):
     # ─────────────────────────────────────────────────────────────────────────
 
     @Rule(AS.pd << PatientData(),
-          NOT(RiskAssessment()))
+          NOT(RiskAssessment()),
+          salience=-1)
     def aggregate_risk(self, pd):
-        """
-        Salience-controlled aggregation rule that fires after all other rules.
-        Counts high / moderate / low risk factors and decides the final level.
-        """
-        high_count     = sum(1 for f in self.facts.values()
-                             if isinstance(f, RiskFactor) and f["level"] == "high")
-        moderate_count = sum(1 for f in self.facts.values()
-                             if isinstance(f, RiskFactor) and f["level"] == "moderate")
-        low_count      = sum(1 for f in self.facts.values()
-                             if isinstance(f, RiskFactor) and f["level"] == "low")
+        high_count     = 0
+        moderate_count = 0
+        low_count      = 0
+
+        for f in self.facts.values():
+            try:
+                level = f["level"]
+                name  = f["name"]
+                print(f"    DEBUG → name={name}, level={level}")
+                if level == "high":
+                    high_count += 1
+                elif level == "moderate":
+                    moderate_count += 1
+                elif level == "low":
+                    low_count += 1
+            except (KeyError, TypeError):
+                continue
+
+        print(f"    DEBUG COUNTS → high={high_count}, moderate={moderate_count}, low={low_count}")
 
         if high_count >= 2:
             final = "high"
@@ -171,6 +181,6 @@ class CardiacRiskEngine(KnowledgeEngine):
         elif low_count > 0:
             final = "low"
         else:
-            final = "low"          # no rules fired → default to low
+            final = "low"
 
         self.declare(RiskAssessment(level=final))
